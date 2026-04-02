@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AC Centralized IPC Control</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Orbitron:wght@500;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <canvas id="ambient-bg"></canvas>
+
+    <div class="telemetry-bar">
+        <div class="telemetry-group"><span class="label">SYS_PID:</span> <span class="mono data-val" id="tel-pid">--</span></div>
+        <div class="telemetry-group"><span class="label">THREADS:</span> <span class="mono data-val" id="tel-threads">--</span></div>
+        <div class="telemetry-group"><span class="label">IPC_LATENCY:</span> <span class="mono data-val" id="tel-latency">--</span><span class="mono">ms</span></div>
+        <div class="telemetry-group"><span class="label">MEM_BUFFER:</span> <span class="mono data-val" id="tel-buffer">--</span><span class="mono">/30</span></div>
+    </div>
+
+    <div class="dashboard-container">
+        <header>
+            <h1>Central Hub</h1>
+            <p class="subtitle">Multi-Zone IPC Climate Node</p>
+        </header>
+
+        <nav class="zone-tabs">
+            <button class="zone-btn active" onclick="switchZone(0)" id="tab-0">Living Room</button>
+            <button class="zone-btn" onclick="switchZone(1)" id="tab-1">Bedroom</button>
+            <button class="zone-btn" onclick="switchZone(2)" id="tab-2">Server Room</button>
+        </nav>
+
+        <div class="bento-grid">
+            
+            <div class="bento-card hero-card">
+                <div class="card-header">
+                    <h2 id="current-zone-name">Living Room</h2>
+                    <span class="live-indicator">● LIVE</span>
+                </div>
+                
+                <div class="hero-body">
+                    <div class="ambient-section">
+                        <div class="temp-readout">
+                            <span id="current-temp" class="hero-temp">--</span>
+                            <span class="hero-unit">°C</span>
+                        </div>
+                        <p class="data-label">Current Ambient</p>
+                    </div>
+
+                    <div class="target-controls">
+                        <span class="label">TARGET</span>
+                        <div class="control-buttons">
+                            <button onclick="changeTarget(-1)" class="btn-adjust">-</button>
+                            <span id="target-temp" class="target-val">22</span>
+                            <button onclick="changeTarget(1)" class="btn-adjust">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bento-card event-card">
+                <div class="ticker-header">
+                    <h2>IPC Event Stream</h2>
+                    <span class="mono status-ok">[SYS_OK]</span>
+                </div>
+                <div class="alert-box-wrapper">
+                    <div class="alert-box">
+                        <ul id="alert-list">
+                            <li class="placeholder">System online. Monitoring IPC pipe...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bento-card power-card">
+                <h2>Compressor Draw</h2>
+                <div class="power-display-wrapper">
+                    <svg class="fan-icon" id="ac-fan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 12c-3.314 0-6-2.686-6-6s2.686-6 6-6 6 2.686 6 6-2.686 6-6 6zM12 12c0 3.314 2.686 6 6 6s6-2.686 6-6-2.686-6-6-6-6 2.686-6 6zM12 12c0-3.314-2.686-6-6-6s-6 2.686-6 6 2.686 6 6 6 6-2.686 6-6zM12 12c3.314 0 6 2.686 6 6s-2.686 6-6 6-6-2.686-6-6 2.686-6 6-6z"/>
+                    </svg>
+                    <span id="power-display">Lvl 0</span>
+                </div>
+                <p class="est-wattage">Est. <span id="est-watts" class="mono">0</span>W</p>
+            </div>
+
+            <div class="bento-card mode-card">
+                <h2>System Mode</h2>
+                <div class="mode-controls">
+                    <button class="mode-btn active" id="mode-normal" onclick="setMode('normal')">NORM</button>
+                    <button class="mode-btn" id="mode-eco" onclick="setMode('eco')">ECO</button>
+                    <button class="mode-btn" id="mode-turbo" onclick="setMode('turbo')">MAX</button>
+                </div>
+            </div>
+
+            <div class="bento-card graph-card">
+                <h2>Thermal History</h2>
+                <div class="chart-container">
+                    <canvas id="historyChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <footer>
+            <div class="credit">
+                System engineered by <span id="typewriter-text"></span><span class="cursor">|</span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script>
+        const names = ["Atharva", "Adwait", "Aryan"];
+        let nameIndex = 0; let charIndex = 0; let isDeleting = false;
+        function typeWriter() {
+            const currentName = names[nameIndex];
+            const textElement = document.getElementById("typewriter-text");
+            if (isDeleting) { textElement.textContent = currentName.substring(0, charIndex - 1); charIndex--; } 
+            else { textElement.textContent = currentName.substring(0, charIndex + 1); charIndex++; }
+            let timeout = isDeleting ? 100 : 150;
+            if (!isDeleting && charIndex === currentName.length) { timeout = 2000; isDeleting = true; } 
+            else if (isDeleting && charIndex === 0) { isDeleting = false; nameIndex = (nameIndex + 1) % names.length; timeout = 500; }
+            setTimeout(typeWriter, timeout);
+        }
+        document.addEventListener("DOMContentLoaded", typeWriter);
+    </script>
+</body>
+</html>
